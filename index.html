@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Lua Learning Workbench</title>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/fengari-web/0.1.4/fengari-web.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/lua/lua.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/edit/matchbrackets.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/edit/closebrackets.min.js"></script>
+        <link
+            rel="stylesheet"
+            href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css"
+        />
+        <link
+            rel="stylesheet"
+            href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/monokai.min.css"
+        />
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+
+            body {
+                font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+                background: linear-gradient(135deg, #1e1e2e 0%, #2d2d44 100%);
+                color: #e0e0e0;
+                height: 100vh;
+                overflow: hidden;
+            }
+
+            .workbench {
+                display: grid;
+                grid-template-columns: 300px 1fr 350px;
+                grid-template-rows: 60px 1fr 200px;
+                height: 100vh;
+                gap: 1px;
+                background: #1a1a2e;
+            }
+
+            .header {
+                grid-column: 1 / -1;
+                background: linear-gradient(90deg, #16213e 0%, #0f3460 100%);
+                display: flex;
+                align-items: center;
+                padding: 0 20px;
+                border-bottom: 2px solid #0ea5e9;
+            }
+
+            .header h1 {
+                color: #00d4ff;
+                font-size: 24px;
+                font-weight: 600;
+                text-shadow: 0 0 10px rgba(0, 212, 255, 0.3);
+            }
+
+            .lessons-panel {
+                background: #252547;
+                border-right: 1px solid #404060;
+                overflow-y: auto;
+            }
+
+            .lessons-header {
+                padding: 15px;
+                background: #2d2d55;
+                border-bottom: 1px solid #404060;
+                font-weight: 600;
+                color: #00d4ff;
+            }
+
+            .lesson-item {
+                padding: 12px 15px;
+                cursor: pointer;
+                border-bottom: 1px solid #404060;
+                transition: all 0.2s ease;
+                position: relative;
+            }
+
+            .lesson-item:hover {
+                background: #2d2d55;
+                transform: translateX(3px);
+            }
+
+            .lesson-item.active {
+                background: linear-gradient(90deg, #0ea5e9, #00d4ff);
+                color: #1a1a2e;
+                font-weight: 600;
+            }
+
+            .lesson-item.active::before {
+                content: "▶";
+                position: absolute;
+                left: -5px;
+                top: 50%;
+                transform: translateY(-50%);
+                color: #1a1a2e;
+            }
+
+            .main-editor {
+                background: #1e1e2e;
+                display: flex;
+                flex-direction: column;
+            }
+
+            .editor-header {
+                background: #2d2d44;
+                padding: 10px 15px;
+                border-bottom: 1px solid #404060;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+
+            .run-btn {
+                background: linear-gradient(135deg, #00d4ff, #0ea5e9);
+                color: #1a1a2e;
+                border: none;
+                padding: 8px 16px;
+                border-radius: 6px;
+                cursor: pointer;
+                font-weight: 600;
+                transition: all 0.2s ease;
+                box-shadow: 0 2px 8px rgba(0, 212, 255, 0.3);
+            }
+
+            .run-btn:hover {
+                transform: translateY(-1px);
+                box-shadow: 0 4px 12px rgba(0, 212, 255, 0.4);
+            }
+
+            .editor-container {
+                flex: 1;
+                position: relative;
+            }
+
+            .CodeMirror {
+                height: 100% !important;
+                font-size: 14px;
+                font-family: "Consolas", "Monaco", "Courier New", monospace;
+            }
+
+            .info-panel {
+                background: #252547;
+                border-left: 1px solid #404060;
+                display: flex;
+                flex-direction: column;
+            }
+
+            .info-tabs {
+                display: flex;
+                background: #2d2d55;
+                border-bottom: 1px solid #404060;
+            }
+
+            .info-tab {
+                flex: 1;
+                padding: 10px;
+                text-align: center;
+                cursor: pointer;
+                transition: all 0.2s ease;
+                border-right: 1px solid #404060;
+            }
+
+            .info-tab:last-child {
+                border-right: none;
+            }
+
+            .info-tab.active {
+                background: #0ea5e9;
+                color: #1a1a2e;
+            }
+
+            .info-tab:hover:not(.active) {
+                background: #363660;
+            }
+
+            .info-content {
+                flex: 1;
+                padding: 15px;
+                overflow-y: auto;
+                font-size: 13px;
+                line-height: 1.5;
+            }
+
+            .output-panel {
+                grid-column: 1 / -1;
+                background: #1a1a2e;
+                border-top: 1px solid #404060;
+                display: flex;
+                flex-direction: column;
+            }
+
+            .output-header {
+                background: #2d2d44;
+                padding: 8px 15px;
+                border-bottom: 1px solid #404060;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+
+            .clear-btn {
+                background: #dc2626;
+                color: white;
+                border: none;
+                padding: 4px 8px;
+                border-radius: 4px;
+                cursor: pointer;
+                font-size: 12px;
+            }
+
+            .output-content {
+                flex: 1;
+                padding: 10px 15px;
+                font-family: "Consolas", "Monaco", "Courier New", monospace;
+                font-size: 13px;
+                overflow-y: auto;
+                background: #0f0f1a;
+            }
+
+            .output-line {
+                margin: 2px 0;
+                padding: 2px 0;
+            }
+
+            .output-error {
+                color: #ff6b6b;
+            }
+
+            .output-success {
+                color: #51cf66;
+            }
+
+            .output-info {
+                color: #74c0fc;
+            }
+
+            .performance-metric {
+                background: #2d2d44;
+                border: 1px solid #404060;
+                border-radius: 6px;
+                padding: 8px;
+                margin: 5px 0;
+            }
+
+            .metric-label {
+                font-size: 11px;
+                color: #888;
+                text-transform: uppercase;
+            }
+
+            .metric-value {
+                font-size: 16px;
+                font-weight: 600;
+                color: #00d4ff;
+            }
+
+            .concept-card {
+                background: #2d2d44;
+                border-left: 3px solid #00d4ff;
+                padding: 10px;
+                margin: 8px 0;
+                border-radius: 0 6px 6px 0;
+            }
+
+            .concept-title {
+                color: #00d4ff;
+                font-weight: 600;
+                margin-bottom: 5px;
+            }
+
+            /* Scrollbar styling */
+            ::-webkit-scrollbar {
+                width: 8px;
+            }
+
+            ::-webkit-scrollbar-track {
+                background: #1a1a2e;
+            }
+
+            ::-webkit-scrollbar-thumb {
+                background: #404060;
+                border-radius: 4px;
+            }
+
+            ::-webkit-scrollbar-thumb:hover {
+                background: #505070;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="workbench">
+            <div class="header">
+                <h1>🌙 Lua Learning Workbench</h1>
+            </div>
+
+            <div class="lessons-panel">
+                <div class="lessons-header">Interactive Lessons</div>
+                <div id="lessons-list">
+                    <div class="lesson-item active" data-lesson="basics">
+                        📚 Lua Basics
+                    </div>
+                    <div class="lesson-item" data-lesson="performance">
+                        ⚡ Performance Patterns
+                    </div>
+                    <div class="lesson-item" data-lesson="data-oriented">
+                        🎯 Data-Oriented Design
+                    </div>
+                    <div class="lesson-item" data-lesson="metaprogramming">
+                        🔮 Metaprogramming
+                    </div>
+                    <div class="lesson-item" data-lesson="sandbox">
+                        🛠️ Free Sandbox
+                    </div>
+                </div>
+            </div>
+
+            <div class="main-editor">
+                <div class="editor-header">
+                    <span id="lesson-title">Lua Basics</span>
+                    <button class="run-btn" id="run-code">▶ Run Code</button>
+                </div>
+                <div class="editor-container">
+                    <textarea id="code-editor"></textarea>
+                </div>
+            </div>
+
+            <div class="info-panel">
+                <div class="info-tabs">
+                    <div class="info-tab active" data-tab="explanation">
+                        Guide
+                    </div>
+                    <div class="info-tab" data-tab="performance">Metrics</div>
+                    <div class="info-tab" data-tab="concepts">Concepts</div>
+                </div>
+                <div class="info-content" id="info-content">
+                    <div class="concept-card">
+                        <div class="concept-title">Welcome to Lua!</div>
+                        <p>
+                            Lua is a powerful, lightweight scripting language.
+                            Try modifying the code and see instant results!
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="output-panel">
+                <div class="output-header">
+                    <span>Output & Console</span>
+                    <button class="clear-btn" id="clear-output">Clear</button>
+                </div>
+                <div class="output-content" id="output"></div>
+            </div>
+        </div>
+
+        <script>
+            // Lesson content database
+            const lessons = {
+                basics: {
+                    title: "Lua Basics",
+                    code: `-- Welcome to Lua!
+-- Lua is fast, simple, and powerful
+
+print("Hello, Lua World!")
+
+-- Variables and basic types
+local name = "Lua"
+local version = 5.4
+local is_awesome = true
+
+print("Language:", name)
+print("Version:", version)
+print("Awesome?", is_awesome)
+
+-- Tables (Lua's main data structure)
+local person = {
+    name = "Alice",
+    age = 30,
+    skills = {"Lua", "C++", "Zig"}
+}
+
+print("Person:", person.name, "Age:", person.age)
+for i, skill in ipairs(person.skills) do
+    print("Skill " .. i .. ":", skill)
+end`,
+                    explanation: `
+                    <div class="concept-card">
+                        <div class="concept-title">Lua Fundamentals</div>
+                        <p>Lua uses <code>local</code> for local variables, which is faster and safer than globals. Tables are Lua's primary data structure - they're arrays, dictionaries, and objects all in one!</p>
+                    </div>
+                    <div class="concept-card">
+                        <div class="concept-title">Performance Note</div>
+                        <p>Local variables access is O(1) and much faster than global lookups. Always prefer <code>local</code>!</p>
+                    </div>
+                `,
+                    concepts: [
+                        "Local variables for performance",
+                        "Tables as universal data structure",
+                        "Ipairs for array iteration",
+                        "String concatenation with ..",
+                    ],
+                },
+                performance: {
+                    title: "Performance Patterns",
+                    code: `-- Performance comparison: local vs global
+local start_time = os.clock()
+
+-- BAD: Global variable access
+function slow_sum(n)
+    sum = 0  -- global variable
+    for i = 1, n do
+        sum = sum + i
+    end
+    return sum
+end
+
+-- GOOD: Local variable access
+function fast_sum(n)
+    local sum = 0  -- local variable
+    for i = 1, n do
+        sum = sum + i
+    end
+    return sum
+end
+
+-- Test both functions
+local n = 100000
+
+-- Time the slow version
+local slow_start = os.clock()
+local slow_result = slow_sum(n)
+local slow_time = os.clock() - slow_start
+
+-- Time the fast version
+local fast_start = os.clock()
+local fast_result = fast_sum(n)
+local fast_time = os.clock() - fast_start
+
+print("Slow (global) result:", slow_result)
+print("Fast (local) result:", fast_result)
+print("Slow time:", string.format("%.6f", slow_time))
+print("Fast time:", string.format("%.6f", fast_time))
+print("Speedup:", string.format("%.2fx", slow_time / fast_time))`,
+                    explanation: `
+                    <div class="concept-card">
+                        <div class="concept-title">Local vs Global Performance</div>
+                        <p>Local variables are stored in CPU registers or stack, while globals require hash table lookups. This can make locals 2-3x faster!</p>
+                    </div>
+                    <div class="concept-card">
+                        <div class="concept-title">Benchmarking</div>
+                        <p>Use <code>os.clock()</code> for precise timing measurements. Always test with realistic data sizes.</p>
+                    </div>
+                `,
+                    concepts: [
+                        "Local variables = register/stack access",
+                        "Global variables = hash table lookup",
+                        "Timing with os.clock()",
+                        "Algorithmic optimization",
+                    ],
+                },
+                "data-oriented": {
+                    title: "Data-Oriented Design",
+                    code: `-- Data-Oriented vs Object-Oriented comparison
+
+-- TRADITIONAL OOP STYLE (Array of Structures)
+local players_oop = {}
+for i = 1, 1000 do
+    players_oop[i] = {
+        x = math.random(0, 100),
+        y = math.random(0, 100),
+        health = 100,
+        active = true
+    }
+end
+
+-- DATA-ORIENTED STYLE (Structure of Arrays)
+local players_dod = {
+    x = {},
+    y = {},
+    health = {},
+    active = {}
+}
+
+for i = 1, 1000 do
+    players_dod.x[i] = math.random(0, 100)
+    players_dod.y[i] = math.random(0, 100)
+    players_dod.health[i] = 100
+    players_dod.active[i] = true
+end
+
+-- Performance test: Update positions
+function update_oop(players, dt)
+    for i = 1, #players do
+        if players[i].active then
+            players[i].x = players[i].x + dt
+            players[i].y = players[i].y + dt
+        end
+    end
+end
+
+function update_dod(players, dt)
+    for i = 1, #players.x do
+        if players.active[i] then
+            players.x[i] = players.x[i] + dt
+            players.y[i] = players.y[i] + dt
+        end
+    end
+end
+
+-- Benchmark both approaches
+local dt = 0.016 -- 60 FPS
+
+local oop_start = os.clock()
+for frame = 1, 100 do
+    update_oop(players_oop, dt)
+end
+local oop_time = os.clock() - oop_start
+
+local dod_start = os.clock()
+for frame = 1, 100 do
+    update_dod(players_dod, dt)
+end
+local dod_time = os.clock() - dod_start
+
+print("OOP time:", string.format("%.6f", oop_time))
+print("DOD time:", string.format("%.6f", dod_time))
+print("DOD speedup:", string.format("%.2fx", oop_time / dod_time))
+print("Cache locality matters!")`,
+                    explanation: `
+                    <div class="concept-card">
+                        <div class="concept-title">Structure of Arrays vs Array of Structures</div>
+                        <p>DOD groups related data together for better cache locality. When processing many entities, this can be significantly faster due to fewer cache misses.</p>
+                    </div>
+                    <div class="concept-card">
+                        <div class="concept-title">Memory Access Patterns</div>
+                        <p>Sequential memory access is much faster than random access. DOD enables processing entire arrays of the same data type sequentially.</p>
+                    </div>
+                `,
+                    concepts: [
+                        "Cache locality optimization",
+                        "Structure of Arrays pattern",
+                        "Memory access patterns",
+                        "Bulk data processing",
+                    ],
+                },
+                metaprogramming: {
+                    title: "Metaprogramming Magic",
+                    code: `-- Lua's powerful metaprogramming capabilities
+
+-- Custom table behavior with metatables
+local Vector2 = {}
+Vector2.__index = Vector2
+
+function Vector2.new(x, y)
+    return setmetatable({x = x or 0, y = y or 0}, Vector2)
+end
+
+-- Operator overloading
+function Vector2.__add(a, b)
+    return Vector2.new(a.x + b.x, a.y + b.y)
+end
+
+function Vector2.__tostring(v)
+    return string.format("Vector2(%.2f, %.2f)", v.x, v.y)
+end
+
+function Vector2:length()
+    return math.sqrt(self.x * self.x + self.y * self.y)
+end
+
+-- Test the vector system
+local v1 = Vector2.new(3, 4)
+local v2 = Vector2.new(1, 2)
+local v3 = v1 + v2
+
+print("v1:", v1)
+print("v2:", v2)
+print("v1 + v2:", v3)
+print("v1 length:", v1:length())
+
+-- Dynamic function generation
+function make_counter()
+    local count = 0
+    return function()
+        count = count + 1
+        return count
+    end
+end
+
+local counter1 = make_counter()
+local counter2 = make_counter()
+
+print("Counter1:", counter1(), counter1(), counter1())
+print("Counter2:", counter2(), counter2())
+
+-- Table inspection utility
+function inspect(t, depth)
+    depth = depth or 0
+    local indent = string.rep("  ", depth)
+
+    for k, v in pairs(t) do
+        if type(v) == "table" and depth < 2 then
+            print(indent .. tostring(k) .. ":")
+            inspect(v, depth + 1)
+        else
+            print(indent .. tostring(k) .. ": " .. tostring(v))
+        end
+    end
+end
+
+print("\\nInspecting v1:")
+inspect(v1)`,
+                    explanation: `
+                    <div class="concept-card">
+                        <div class="concept-title">Metatables</div>
+                        <p>Metatables allow you to define custom behavior for tables, including operator overloading and method calls. This is how Lua implements OOP.</p>
+                    </div>
+                    <div class="concept-card">
+                        <div class="concept-title">Closures</div>
+                        <p>Functions can capture and modify variables from their enclosing scope, creating powerful patterns like factories and state machines.</p>
+                    </div>
+                `,
+                    concepts: [
+                        "Metatable-based OOP",
+                        "Operator overloading",
+                        "Closures and lexical scoping",
+                        "Dynamic function generation",
+                    ],
+                },
+                sandbox: {
+                    title: "Free Sandbox",
+                    code: `-- Free experimentation area
+-- Try your own Lua code here!
+
+print("Welcome to the sandbox!")
+print("Experiment with any Lua concepts you want to explore.")
+
+-- Some starter ideas:
+-- 1. Implement your own data structures
+-- 2. Test performance of different algorithms
+-- 3. Explore coroutines
+-- 4. Build mini parsers or interpreters
+-- 5. Prototype ideas for your Veld language!
+
+local function fibonacci(n)
+    if n <= 1 then return n end
+    return fibonacci(n-1) + fibonacci(n-2)
+end
+
+print("Fibonacci 10:", fibonacci(10))`,
+                    explanation: `
+                    <div class="concept-card">
+                        <div class="concept-title">Sandbox Mode</div>
+                        <p>This is your free experimentation space. Try implementing algorithms, testing language features, or prototyping ideas for your Veld language!</p>
+                    </div>
+                `,
+                    concepts: [
+                        "Free experimentation",
+                        "Algorithm prototyping",
+                        "Language feature testing",
+                        "Performance exploration",
+                    ],
+                },
+            };
+
+            // State management
+            let currentLesson = "basics";
+            let currentTab = "explanation";
+            let editor;
+            let executionMetrics = { time: 0, errors: 0, runs: 0 };
+
+            // Initialize the workbench
+            function initWorkbench() {
+                // Initialize CodeMirror
+                editor = CodeMirror.fromTextArea(
+                    document.getElementById("code-editor"),
+                    {
+                        mode: "lua",
+                        theme: "monokai",
+                        lineNumbers: true,
+                        matchBrackets: true,
+                        autoCloseBrackets: true,
+                        indentUnit: 4,
+                        lineWrapping: true,
+                    },
+                );
+
+                // Load initial lesson
+                loadLesson("basics");
+
+                // Set up event listeners
+                setupEventListeners();
+            }
+
+            function setupEventListeners() {
+                // Lesson selection
+                document.querySelectorAll(".lesson-item").forEach((item) => {
+                    item.addEventListener("click", () => {
+                        const lesson = item.dataset.lesson;
+                        loadLesson(lesson);
+
+                        // Update active lesson
+                        document
+                            .querySelectorAll(".lesson-item")
+                            .forEach((i) => i.classList.remove("active"));
+                        item.classList.add("active");
+                    });
+                });
+
+                // Tab switching
+                document.querySelectorAll(".info-tab").forEach((tab) => {
+                    tab.addEventListener("click", () => {
+                        const tabName = tab.dataset.tab;
+                        switchTab(tabName);
+
+                        // Update active tab
+                        document
+                            .querySelectorAll(".info-tab")
+                            .forEach((t) => t.classList.remove("active"));
+                        tab.classList.add("active");
+                    });
+                });
+
+                // Run code button
+                document
+                    .getElementById("run-code")
+                    .addEventListener("click", runCode);
+
+                // Clear output button
+                document
+                    .getElementById("clear-output")
+                    .addEventListener("click", clearOutput);
+
+                // Auto-run on Ctrl+Enter
+                editor.setOption("extraKeys", {
+                    "Ctrl-Enter": runCode,
+                });
+            }
+
+            function loadLesson(lessonId) {
+                currentLesson = lessonId;
+                const lesson = lessons[lessonId];
+
+                // Update lesson title
+                document.getElementById("lesson-title").textContent =
+                    lesson.title;
+
+                // Load code into editor
+                editor.setValue(lesson.code);
+
+                // Update info panel
+                updateInfoPanel();
+            }
+
+            function switchTab(tabName) {
+                currentTab = tabName;
+                updateInfoPanel();
+            }
+
+            function updateInfoPanel() {
+                const lesson = lessons[currentLesson];
+                const content = document.getElementById("info-content");
+
+                switch (currentTab) {
+                    case "explanation":
+                        content.innerHTML = lesson.explanation;
+                        break;
+                    case "performance":
+                        content.innerHTML = `
+                        <div class="performance-metric">
+                            <div class="metric-label">Execution Time</div>
+                            <div class="metric-value">${executionMetrics.time.toFixed(4)}s</div>
+                        </div>
+                        <div class="performance-metric">
+                            <div class="metric-label">Total Runs</div>
+                            <div class="metric-value">${executionMetrics.runs}</div>
+                        </div>
+                        <div class="performance-metric">
+                            <div class="metric-label">Errors</div>
+                            <div class="metric-value">${executionMetrics.errors}</div>
+                        </div>
+                        <div class="concept-card">
+                            <div class="concept-title">Performance Tips</div>
+                            <p>• Use local variables<br>• Pre-allocate tables when possible<br>• Prefer ipairs over pairs for arrays<br>• Cache table lookups in loops</p>
+                        </div>
+                    `;
+                        break;
+                    case "concepts":
+                        const conceptsList = lesson.concepts
+                            .map(
+                                (concept) =>
+                                    `<div class="concept-card"><div class="concept-title">${concept}</div></div>`,
+                            )
+                            .join("");
+                        content.innerHTML = conceptsList;
+                        break;
+                }
+            }
+
+            function runCode() {
+                const code = editor.getValue();
+                const output = document.getElementById("output");
+
+                try {
+                    const startTime = performance.now();
+
+                    // Create a new Lua state for each execution
+                    const L = fengari.lauxlib.luaL_newstate();
+                    fengari.lualib.luaL_openlibs(L);
+
+                    // Capture print output
+                    const outputs = [];
+
+                    // Override print function to capture output
+                    fengari.lua.lua_pushstring(
+                        L,
+                        `
+                    local original_print = print
+                    function print(...)
+                        local args = {...}
+                        local output = ""
+                        for i, v in ipairs(args) do
+                            if i > 1 then output = output .. "\\t" end
+                            output = output .. tostring(v)
+                        end
+                        -- We'll capture this via a global
+                        if not _captured_output then _captured_output = {} end
+                        table.insert(_captured_output, output)
+                        original_print(...)
+                    end
+                `,
+                    );
+                    fengari.lua.lua_call(L, 0, 0);
+
+                    // Execute user code
+                    const result = fengari.lauxlib.luaL_dostring(L, code);
+
+                    if (result !== fengari.lua.LUA_OK) {
+                        const error = fengari.lua.lua_tojsstring(L, -1);
+                        throw new Error(error);
+                    }
+
+                    // Get captured output
+                    fengari.lua.lua_getglobal(L, "_captured_output");
+                    if (fengari.lua.lua_istable(L, -1)) {
+                        const outputTable = fengari.lua.lua_toobject(L, -1);
+                        if (outputTable) {
+                            outputTable.forEach((line) => {
+                                addOutput(line, "success");
+                            });
+                        }
+                    }
+
+                    fengari.lua.lua_close(L);
+
+                    const endTime = performance.now();
+                    const executionTime = (endTime - startTime) / 1000;
+
+                    // Update metrics
+                    executionMetrics.time = executionTime;
+                    executionMetrics.runs++;
+
+                    addOutput(
+                        `\\n--- Execution completed in ${executionTime.toFixed(4)}s ---`,
+                        "info",
+                    );
+
+                    // Update performance tab if it's active
+                    if (currentTab === "performance") {
+                        updateInfoPanel();
+                    }
+                } catch (error) {
+                    executionMetrics.errors++;
+                    addOutput(`Error: ${error.message}`, "error");
+
+                    if (currentTab === "performance") {
+                        updateInfoPanel();
+                    }
+                }
+            }
+
+            function addOutput(text, type = "success") {
+                const output = document.getElementById("output");
+                const line = document.createElement("div");
+                line.className = `output-line output-${type}`;
+                line.textContent = text;
+                output.appendChild(line);
+                output.scrollTop = output.scrollHeight;
+            }
+
+            function clearOutput() {
+                document.getElementById("output").innerHTML = "";
+            }
+
+            // Initialize when page loads
+            window.addEventListener("load", initWorkbench);
+        </script>
+    </body>
+</html>
