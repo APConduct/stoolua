@@ -1,0 +1,55 @@
+@font-face {
+    font-family: "Chicago";
+    src: url("fonts/ChicagoFLF.woff2") format("woff2");
+}
+body {
+    background-color: #151515;
+    width: 100vw;
+    height: 100vh;
+    margin: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+div.window {
+    padding: 2em 3em;
+    max-width: 900px;
+    width: 90vw;
+    min-height: 80vh;
+    background: #222;
+    border-radius: 16px;
+    box-shadow: 0 8px 32px #000a;
+    display: flex;
+    flex-direction: column;
+    gap: 2em;
+}
+
+h1.title {
+    font-size: 2.5em;
+    margin-bottom: 0.5em;
+}
+
+textarea,
+.CodeMirror {
+    font-family: Chicago, monospace;
+    font-size: 1.3em;
+    min-height: 300px;
+    width: 100%;
+}
+
+button.btn {
+    font-size: 1.2em;
+    padding: 0.6em 2em;
+}
+
+pre#output {
+    font-size: 1.2em;
+    min-height: 120px;
+    background: #111;
+    color: #eee;
+    padding: 1em;
+    border-radius: 8px;
+    width: 100%;
+    box-sizing: border-box;
+}

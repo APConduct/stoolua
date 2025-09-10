@@ -1,0 +1,19 @@
+{
+  "name": "stoolua",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@sakun/system.css": "^0.1.11",
+    "express": "^5.1.0",
+    "system.css": "^0.5.3",
+    "wasmoon": "^1.16.0"
+  }
+}
